@@ -21,16 +21,11 @@ type Service interface {
 	GetStockAssets(ctx context.Context, accountNo string) ([]*models.TCBSStockAsset, error)
 	GetOrders(ctx context.Context, accountNo string) ([]*models.TCBSOrderRecord, error)
 	PlaceStockOrder(ctx context.Context, req *models.TCBSPlaceStockOrderRequest) (*models.TCBSPlaceStockOrderResponse, error)
-<<<<<<< HEAD
-	GetDerivativePositions(ctx context.Context, accountID string) ([]*models.TCBSDerivativePositionRecord, error)
-	PlaceDerivativeOrder(ctx context.Context, req *models.TCBSPlaceDerivOrderRequest) (*models.TCBSPlaceDerivOrderResponse, error)
-=======
 	CancelStockOrder(ctx context.Context, accountNo, orderNo string) (*models.TCBSCancelStockOrderResponse, error)
 	ModifyStockOrder(ctx context.Context, req *models.TCBSModifyStockOrderRequest) (*models.TCBSModifyStockOrderResponse, error)
 	GetDerivativePositions(ctx context.Context, accountID string) ([]*models.TCBSDerivativePositionRecord, error)
 	PlaceDerivativeOrder(ctx context.Context, req *models.TCBSPlaceDerivOrderRequest) (*models.TCBSPlaceDerivOrderResponse, error)
 	CancelDerivativeOrder(ctx context.Context, accountNo, orderNo string) (*models.TCBSCancelDerivOrderResponse, error)
->>>>>>> 20261010_data_processing
 }
 
 type tcbsAccountService struct {
@@ -301,8 +296,6 @@ func (s *tcbsAccountService) PlaceStockOrder(ctx context.Context, reqData *model
 	}, nil
 }
 
-<<<<<<< HEAD
-=======
 // ─── CancelStockOrder ─────────────────────────────────────────────────────────
 func (s *tcbsAccountService) CancelStockOrder(ctx context.Context, accountNo, orderNo string) (*models.TCBSCancelStockOrderResponse, error) {
 	url := fmt.Sprintf("%s/akhlys/v1/accounts/%s/orders/%s", s.cfg.TCBS.BaseURL, accountNo, orderNo)
@@ -388,7 +381,6 @@ func (s *tcbsAccountService) ModifyStockOrder(ctx context.Context, reqData *mode
 	}, nil
 }
 
->>>>>>> 20261010_data_processing
 // ─── GetDerivativePositions ───────────────────────────────────────────────────
 func (s *tcbsAccountService) GetDerivativePositions(ctx context.Context, accountID string) ([]*models.TCBSDerivativePositionRecord, error) {
 	cacheKey := fmt.Sprintf("tcbs_deriv_positions_%s", accountID)
@@ -507,8 +499,6 @@ func (s *tcbsAccountService) PlaceDerivativeOrder(ctx context.Context, reqData *
 		Message:   result.Message,
 	}, nil
 }
-<<<<<<< HEAD
-=======
 
 // ─── CancelDerivativeOrder ───────────────────────────────────────────────────
 func (s *tcbsAccountService) CancelDerivativeOrder(ctx context.Context, accountNo, orderNo string) (*models.TCBSCancelDerivOrderResponse, error) {
@@ -552,4 +542,3 @@ func (s *tcbsAccountService) CancelDerivativeOrder(ctx context.Context, accountN
 		Message: result.Message,
 	}, nil
 }
->>>>>>> 20261010_data_processing

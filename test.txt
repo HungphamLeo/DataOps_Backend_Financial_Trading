@@ -1,0 +1,57 @@
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599045 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807903706 ingestion_now_ms=1796807903708 received_minus_event_ms=30873 ingestion_minus_received_ms=2 ingestion_minus_event_ms=30875 event_minus_trade_ms=1 signed_trade_drift_ms=30876 abs_trade_drift_ms=30876 max_allowed_ms=30000
+
+2026/12/09 09:18:23 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599046 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807903796 ingestion_now_ms=1796807903801 received_minus_event_ms=30963 ingestion_minus_received_ms=5 ingestion_minus_event_ms=30968 event_minus_trade_ms=1 signed_trade_drift_ms=30969 abs_trade_drift_ms=30969 max_allowed_ms=30000
+
+2026/12/09 09:18:23 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599047 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807903884 ingestion_now_ms=1796807903886 received_minus_event_ms=31051 ingestion_minus_received_ms=2 ingestion_minus_event_ms=31053 event_minus_trade_ms=1 signed_trade_drift_ms=31054 abs_trade_drift_ms=31054 max_allowed_ms=30000
+
+2026/12/09 09:18:23 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:23 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599048 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807903928 ingestion_now_ms=1796807903929 received_minus_event_ms=31095 ingestion_minus_received_ms=1 ingestion_minus_event_ms=31096 event_minus_trade_ms=1 signed_trade_drift_ms=31097 abs_trade_drift_ms=31097 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599049 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904036 ingestion_now_ms=1796807904041 received_minus_event_ms=31203 ingestion_minus_received_ms=5 ingestion_minus_event_ms=31208 event_minus_trade_ms=1 signed_trade_drift_ms=31209 abs_trade_drift_ms=31209 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599050 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904119 ingestion_now_ms=1796807904121 received_minus_event_ms=31286 ingestion_minus_received_ms=2 ingestion_minus_event_ms=31288 event_minus_trade_ms=1 signed_trade_drift_ms=31289 abs_trade_drift_ms=31289 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599051 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904162 ingestion_now_ms=1796807904165 received_minus_event_ms=31329 ingestion_minus_received_ms=3 ingestion_minus_event_ms=31332 event_minus_trade_ms=1 signed_trade_drift_ms=31333 abs_trade_drift_ms=31333 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599052 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904208 ingestion_now_ms=1796807904211 received_minus_event_ms=31375 ingestion_minus_received_ms=3 ingestion_minus_event_ms=31378 event_minus_trade_ms=1 signed_trade_drift_ms=31379 abs_trade_drift_ms=31379 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599053 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904231 ingestion_now_ms=1796807904231 received_minus_event_ms=31398 ingestion_minus_received_ms=0 ingestion_minus_event_ms=31398 event_minus_trade_ms=1 signed_trade_drift_ms=31399 abs_trade_drift_ms=31399 max_allowed_ms=30000
+
+2026/12/09 09:18:24 [ST14] quarantined invalid upstream record topic=binance.trade.ticks key=BTCUSDT reason=timestamp_clock_drift
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] trade validation violations: [timestamp_clock_drift]
+
+2026/12/09 09:18:24 [BinanceProducer] [BTCUSDT] timestamp_clock_drift trade_id=7001599054 trade_time_ms=1796807872832 event_time_ms=1796807872833 received_at_ms=1796807904256 ingestion_now_ms=1796807904257 received_minus_event_ms=31423 ingestion_minus_received_ms=1 ingestion_minus_event_ms=31424 event_minus_trade_ms=1 signed_trade_drift_ms=31425 abs_trade_drift_ms=31425 max_allowed_ms=30000

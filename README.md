@@ -1204,8 +1204,8 @@ curl -H "X-Trace-ID: my-debug-id-123" -H "Authorization: Bearer $TOKEN" \
 | `kafka-connect-s3-sink.json` | Kafka Connect S3 sink config reference (Avro → Parquet on MinIO) |
 | `scripts/smoke_test.sh` | E2E health + API validation |
 | `docs/openapi-v1.0.0.json` | OpenAPI spec for backend REST API |
-| `docs/TCBS_AUTH_GUIDE.md` | TCBS JWT token setup guide |
-| `docs/TEST_PLAN_ALL_LAYERS.md` | Full test plan for all layers |
+| `docs/runbook.md` | Operations runbook, including TCBS token operations |
+| `docs/test_book.md` | Consolidated test guide for all modules and layers |
 | `export_task/` | Session notes, incident reviews, design decisions (read newest first) |
 
 ---

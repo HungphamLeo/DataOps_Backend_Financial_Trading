@@ -42,9 +42,10 @@ package redis
 
 import (
 	"context"
-	"encoding/json"
-	"log"
 	"dataops-backend-api/configuration"
+	"encoding/json"
+	"fmt"
+	"log"
 	"time"
 
 	"github.com/go-redis/redis/v8"
@@ -58,6 +59,7 @@ type Service interface {
 	Scan(key string) []string
 	Del(key string) error
 	Dels(key []string) error
+	RotateRefreshSession(refreshKey, expectedToken, newToken, sessionKey string, session interface{}, ttl time.Duration) (bool, error)
 	Ping() bool
 	Close() error
 
@@ -72,6 +74,15 @@ type Service interface {
 type RedisStore struct {
 	Client *redis.Client
 }
+
+var rotateRefreshSessionScript = redis.NewScript(`
+if redis.call("GET", KEYS[1]) ~= ARGV[1] then
+	return 0
+end
+redis.call("SET", KEYS[1], ARGV[2], "PX", ARGV[4])
+redis.call("SET", KEYS[2], ARGV[3], "PX", ARGV[4])
+return 1
+`)
 
 // NewServer khởi tạo Redis connection
 // LEARN: Nhận *configuration.Config thay vì raw string — Dependency Injection
@@ -176,6 +187,32 @@ func (r *RedisStore) Dels(keys []string) error {
 	}
 	_, err := pipe.Exec(ctx)
 	return err
+}
+
+func (r *RedisStore) RotateRefreshSession(refreshKey, expectedToken, newToken, sessionKey string, session interface{}, ttl time.Duration) (bool, error) {
+	if ttl <= 0 {
+		return false, fmt.Errorf("refresh session TTL must be positive")
+	}
+	sessionJSON, err := json.Marshal(session)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	result, err := rotateRefreshSessionScript.Run(
+		ctx,
+		r.Client,
+		[]string{refreshKey, sessionKey},
+		expectedToken,
+		newToken,
+		string(sessionJSON),
+		ttl.Milliseconds(),
+	).Int()
+	if err != nil {
+		return false, err
+	}
+	return result == 1, nil
 }
 
 // Subscribe đăng ký nhận messages từ Redis channel

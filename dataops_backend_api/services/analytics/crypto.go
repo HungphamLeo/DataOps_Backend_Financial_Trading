@@ -76,24 +76,29 @@ func (s *cryptoService) GetTicker(ctx context.Context, symbol string) (*models.B
 	}, nil
 }
 
-func (s *cryptoService) buildVWAPCacheKey(symbol, interval string, from int64) string {
-    bucket := from / int64(s.cfg.Cache.InfluxVWAPTTLSeconds)
-    return fmt.Sprintf("vwap:%s:%s:%d", strings.ToUpper(symbol), interval, bucket)
+func (s *cryptoService) buildVWAPCacheKey(symbol, interval string, from, to int64) string {
+	ttlSeconds := s.cfg.Cache.InfluxVWAPTTLSeconds
+	if ttlSeconds <= 0 {
+		ttlSeconds = 30
+	}
+	bucket := from / int64(ttlSeconds)
+	return fmt.Sprintf("vwap:%s:%s:%d:%d", strings.ToUpper(symbol), interval, bucket, to)
 }
+
 // GetVWAP query VWAP từ InfluxDB
 // InfluxDB bucket: "market-data", measurement: "vwap"
 func (s *cryptoService) GetVWAP(ctx context.Context, symbol, interval string, from, to int64) ([]*models.VWAPPoint, error) {
+	cacheKey := s.buildVWAPCacheKey(symbol, interval, from, to)
 	if s.redis != nil && s.cfg.Cache.Enabled {
-    cacheKey := s.buildVWAPCacheKey(symbol, interval, from)
-    if cached := s.redis.Get(cacheKey); cached != "" {
-        var cachedPoints []*models.VWAPPoint
-        if err := json.Unmarshal([]byte(cached), &cachedPoints); err == nil && len(cachedPoints) > 0 {
-            // hit counter
-            return cachedPoints, nil
-        }
-    }
-    // miss counter
-}
+		if cached := s.redis.Get(cacheKey); cached != "" {
+			var cachedPoints []*models.VWAPPoint
+			if err := json.Unmarshal([]byte(cached), &cachedPoints); err == nil && len(cachedPoints) > 0 {
+				// hit counter
+				return cachedPoints, nil
+			}
+		}
+		// miss counter
+	}
 	queryAPI := s.client.QueryAPI(s.cfg.InfluxDB.Org)
 
 	// Flux query — ngôn ngữ query của InfluxDB 2.x
@@ -128,9 +133,13 @@ func (s *cryptoService) GetVWAP(ctx context.Context, symbol, interval string, fr
 		points = append(points, point)
 	}
 	if s.redis != nil && s.cfg.Cache.Enabled && len(points) > 0 {
-    payload, _ := json.Marshal(points)
-    _ = s.redis.Set(cacheKey, string(payload), time.Duration(s.cfg.Cache.InfluxVWAPTTLSeconds)*time.Second)
-}
+		payload, _ := json.Marshal(points)
+		ttlSeconds := s.cfg.Cache.InfluxVWAPTTLSeconds
+		if ttlSeconds <= 0 {
+			ttlSeconds = 30
+		}
+		_ = s.redis.Set(cacheKey, string(payload), time.Duration(ttlSeconds)*time.Second)
+	}
 	return points, nil
 }
 
@@ -281,8 +290,6 @@ func (s *cryptoService) GetLiquidations(ctx context.Context, symbol string, from
 	}
 
 	return events, nil
-<<<<<<< HEAD
-=======
 }
 
 // ComputeSignal tính RSI(14) + MA(20) từ InfluxDB VWAP series.
@@ -402,5 +409,4 @@ func classifyCryptoSignal(price, ma20, rsi14 float64) (string, float64) {
 	default:
 		return "NEUTRAL", 0.5
 	}
->>>>>>> 20261010_data_processing
 }

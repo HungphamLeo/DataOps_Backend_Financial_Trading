@@ -21,14 +21,6 @@ import (
 
 // Services là DI container — inject vào tất cả HTTP handlers
 type Services struct {
-<<<<<<< HEAD
-	AuthSvc        authentication.Service
-	CryptoSvc      analytics.CryptoService
-	VNStockSvc     vnstock.Service
-	TCBSSvc        tcbs.Service
-	TCBSAccountSvc tcbsaccount.Service
-	BatchClient    batch.Client
-=======
 	AuthSvc          authentication.Service
 	CryptoSvc        analytics.CryptoService
 	CryptoAccountSvc cryptoaccount.Service
@@ -39,7 +31,6 @@ type Services struct {
 	TCBSSvc          tcbs.Service
 	TCBSAccountSvc   tcbsaccount.Service
 	BatchClient      batch.Client
->>>>>>> 20261010_data_processing
 }
 
 // NewServices khởi tạo tất cả services với dependencies được inject.
@@ -52,19 +43,6 @@ func NewServices(
 ) *Services {
 	authSvc := authentication.NewService(repo, cfg, redisSvc, logger)
 	cryptoSvc := analytics.NewCryptoService(cfg, redisSvc, batchClient, logger)
-<<<<<<< HEAD
-	vnStockSvc := vnstock.NewService(cfg, logger)
-	tcbsSvc := tcbs.NewService(cfg, redisSvc, batchClient, logger)
-	tcbsAccountSvc := tcbsaccount.NewService(cfg, redisSvc, logger)
-
-	return &Services{
-		AuthSvc:        authSvc,
-		CryptoSvc:      cryptoSvc,
-		VNStockSvc:     vnStockSvc,
-		TCBSSvc:        tcbsSvc,
-		TCBSAccountSvc: tcbsAccountSvc,
-		BatchClient:    batchClient,
-=======
 	cryptoAccountSvc := cryptoaccount.NewService(cfg, redisSvc, logger)
 	vnStockSvc := vnstock.NewService(cfg, logger)
 	tcbsSvc := tcbs.NewService(cfg, redisSvc, batchClient, logger)
@@ -84,6 +62,5 @@ func NewServices(
 		TCBSSvc:          tcbsSvc,
 		TCBSAccountSvc:   tcbsAccountSvc,
 		BatchClient:      batchClient,
->>>>>>> 20261010_data_processing
 	}
 }

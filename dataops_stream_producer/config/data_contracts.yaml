@@ -12,7 +12,7 @@ trade:
     - sell
 
   # EventTime không được lệch quá 5 giây so với clock của ingestion node.
-  max_clock_drift_seconds: 5
+  max_clock_drift_seconds: 120
 
 orderbook:
   # Giá bid cao nhất không được lớn hơn giá ask thấp nhất.

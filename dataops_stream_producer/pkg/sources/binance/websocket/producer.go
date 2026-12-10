@@ -179,7 +179,8 @@ func (p *BinanceProducer) connectAndStream(ctx context.Context, symbol string) e
 			if err != nil {
 				return fmt.Errorf("read error: %w", err)
 			}
-			p.handleMessage(symbol, msgBytes)
+			receivedAt := time.Now()
+			p.handleMessage(symbol, msgBytes, receivedAt)
 		}
 	}
 }
@@ -194,7 +195,7 @@ func (p *BinanceProducer) connectAndStream(ctx context.Context, symbol string) e
 // RANH GIỚI LAYER: Producer chỉ làm 1 việc — forward raw event lên Kafka.
 // Aggregation (VWAP, buyVol/sellVol accumulation) là trách nhiệm của dataops_processing (Spark).
 // Redis ticker chỉ lưu snapshot thuần — không tích lũy state liên message.
-func (p *BinanceProducer) handleMessage(symbol string, raw []byte) {
+func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt time.Time) {
 	var envelope BinanceCombinedStreamMsg
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return
@@ -259,13 +260,44 @@ func (p *BinanceProducer) handleMessage(symbol string, raw []byte) {
 		if len(violations) > 0 {
 			log.Printf("[BinanceProducer] [%s] trade validation violations: %v", symbol, violations)
 			for _, violation := range violations {
-				_ = p.producer.PublishContractViolation(
+				if violation == contracts.ViolationClockDrift {
+					nowMs := time.Now().UnixMilli()
+					receivedAtMs := receivedAt.UnixMilli()
+					driftMs := nowMs - rawTrade.TradeTime
+					absDriftMs := driftMs
+					if absDriftMs < 0 {
+						absDriftMs = -absDriftMs
+					}
+
+					ingestionEventDelayMs := nowMs - rawTrade.EventTime
+					receivedEventDelayMs := receivedAtMs - rawTrade.EventTime
+					ingestionReceivedDelayMs := nowMs - receivedAtMs
+					eventTradeDelayMs := rawTrade.EventTime - rawTrade.TradeTime
+					maxAllowedMs := p.contract.Trade.MaxClockDriftSeconds * 1000
+					log.Printf(
+						"[BinanceProducer] [%s] timestamp_clock_drift trade_id=%d trade_time_ms=%d event_time_ms=%d received_at_ms=%d ingestion_now_ms=%d received_minus_event_ms=%d ingestion_minus_received_ms=%d ingestion_minus_event_ms=%d event_minus_trade_ms=%d signed_trade_drift_ms=%d abs_trade_drift_ms=%d max_allowed_ms=%d",
+						symbol, rawTrade.TradeID, rawTrade.TradeTime, rawTrade.EventTime,
+						receivedAtMs, nowMs, receivedEventDelayMs, ingestionReceivedDelayMs,
+						ingestionEventDelayMs, eventTradeDelayMs, driftMs, absDriftMs, maxAllowedMs,
+					)
+					break
+				}
+			}
+			for _, violation := range violations {
+				dlqPublishStartedAt := time.Now()
+				publishErr := p.producer.PublishContractViolation(
 					ctx,
 					constants.TopicBinanceTradeTicks,
 					symbol,
 					raw,
 					string(violation),
 				)
+				if violation == contracts.ViolationClockDrift {
+					log.Printf(
+						"[BinanceProducer] [%s] timestamp_clock_drift_dlq trade_id=%d publish_duration_ms=%d publish_error=%v",
+						symbol, rawTrade.TradeID, time.Since(dlqPublishStartedAt).Milliseconds(), publishErr,
+					)
+				}
 			}
 			return
 		}

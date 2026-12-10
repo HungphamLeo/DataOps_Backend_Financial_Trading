@@ -218,7 +218,7 @@
   1. Tạo thư mục `scripts/chaos/` với các kịch bản crash broker và cô lập mạng.
   2. Tích hợp thư viện `gobreaker` và hàng đợi đệm có giới hạn vào `dataops_stream_producer/pkg/producer/`.
   3. Đo đạc thời gian failover của KRaft leader election khi tắt 1 broker.
-  4. Soạn thảo runbook vận hành: `docs/runbooks/kafka_broker_failure.md`, `docs/runbooks/spark_job_recovery.md`.
+  4. Soạn thảo runbook vận hành: `docs/runbook.md`.
 
 ---
 

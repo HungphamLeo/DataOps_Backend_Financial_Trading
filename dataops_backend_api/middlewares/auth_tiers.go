@@ -18,12 +18,12 @@
 package middlewares
 
 import (
-	"encoding/json"
-	"log"
-	"net/http"
 	"dataops-backend-api/constants"
 	"dataops-backend-api/models"
 	redisService "dataops-backend-api/redis"
+	"encoding/json"
+	"log"
+	"net/http"
 	"strings"
 	"time"
 
@@ -41,7 +41,8 @@ const (
 // JwtAuthMiddleware là middleware full JWT authentication
 // REUSE: 95% từ trading-bot-api/middlewares/auth.go JwtAuthMiddleware
 // LEARN: Closure — function trả về function (higher-order function)
-//        Nhận cfg + redis lúc khởi tạo, trả về gin.HandlerFunc để Gin gọi mỗi request
+//
+//	Nhận cfg + redis lúc khởi tạo, trả về gin.HandlerFunc để Gin gọi mỗi request
 func JwtAuthMiddleware(jwtSecret string, redis redisService.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Bước 1: Lấy token từ Authorization header
@@ -82,6 +83,14 @@ func JwtAuthMiddleware(jwtSecret string, redis redisService.Service) gin.Handler
 			return
 		}
 
+		// Reject access tokens that have been revoked before checking the session.
+		blacklistKey := "blacklist:token:" + tokenStr
+		if redis.Get(blacklistKey) != "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "token revoked"})
+			c.Abort()
+			return
+		}
+
 		// Bước 4: Kiểm tra Redis session — user có bị force logout không?
 		// LEARN: Stateful JWT — thêm Redis check để có thể revoke token ngay lập tức
 		//        Stateless JWT: token valid đến khi hết hạn, không thể revoke trước đó
@@ -113,42 +122,11 @@ func JwtAuthMiddleware(jwtSecret string, redis redisService.Service) gin.Handler
 			c.Abort()
 			return
 		}
-		        // ST07: Zero-trust JWT validation
-        // - verify signature, expiry, blacklist
-        // - reject if refresh token/session revoked
-        claims := &JWTClaims{}
-        token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
-            if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-                return nil, jwt.ErrSignatureInvalid
-            }
-            return []byte(jwtSecret), nil
-        })
-        if err != nil || !token.Valid {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
-            c.Abort()
-            return
-        }
-
-        // ST07: revoke access token if blacklisted
-        blacklistKey := "blacklist:token:" + tokenStr
-        if redis.Get(blacklistKey) != "" {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "token revoked"})
-            c.Abort()
-            return
-        }
-
-        // ST07: check session active on Redis for logout / force revoke
-        sessionKey := "session:" + claims.UserID
-        if redis.Get(sessionKey) == "" {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "session expired"})
-            c.Abort()
-            return
-        }
 		// Bước 7: Lưu user vào context cho handlers downstream
 		// LEARN: c.Set — lưu arbitrary data vào request context
 		//        c.MustGet/c.Get — lấy lại trong handler
 		c.Set("user_id", user.UserID)
-        c.Set("trace_id", c.GetString(middlewares.TraceIDKey))
+		c.Set("trace_id", c.GetString(TraceIDKey))
 		c.Set(CtxKeyUser, user)
 		c.Set(CtxKeyToken, tokenStr)
 		c.Next() // tiếp tục chuỗi middleware / handler
@@ -158,7 +136,8 @@ func JwtAuthMiddleware(jwtSecret string, redis redisService.Service) gin.Handler
 // AdminMiddleware chỉ cho phép admin users
 // REUSE: 100% từ trading-bot-api/middlewares/auth.go Admin()
 // LEARN: Middleware composition — AdminMiddleware phải đặt SAU JwtAuthMiddleware
-//        vì nó cần user đã được set bởi JwtAuthMiddleware
+//
+//	vì nó cần user đã được set bởi JwtAuthMiddleware
 func AdminMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user := GetUserFromContext(c)
@@ -196,7 +175,8 @@ func TrialMiddleware() gin.HandlerFunc {
 
 // RateLimitMiddleware giới hạn số requests per minute per user
 // LEARN: Simple in-memory rate limiter dùng Redis — không scale across multiple instances
-//        Production: dùng redis sliding window algorithm
+//
+//	Production: dùng redis sliding window algorithm
 func RateLimitMiddleware(redis redisService.Service, maxReqPerMin int) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user := GetUserFromContext(c)
@@ -249,7 +229,8 @@ func GetUserFromContext(c *gin.Context) *models.UserSession {
 
 // JWTClaims là struct chứa claims trong JWT token
 // LEARN: jwt.RegisteredClaims embed — thêm standard claims (exp, iat, iss...)
-//        Custom claims: UserID, RoleID — thêm vào token payload
+//
+//	Custom claims: UserID, RoleID — thêm vào token payload
 type JWTClaims struct {
 	jwt.RegisteredClaims
 	UserID string `json:"userId"`

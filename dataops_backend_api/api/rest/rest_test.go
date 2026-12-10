@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,16 +34,24 @@ func newMockRedis() *mockRedis {
 	return &mockRedis{store: make(map[string]string)}
 }
 
-func (m *mockRedis) Get(key string) string                          { return m.store[key] }
-func (m *mockRedis) Set(key string, val interface{}, ttl time.Duration) bool {
-	m.store[key] = val.(string)
-	return true
+func (m *mockRedis) Get(key string) string { return m.store[key] }
+func (m *mockRedis) Set(key string, val interface{}, ttl time.Duration) error {
+	if stringValue, ok := val.(string); ok {
+		m.store[key] = stringValue
+		return nil
+	}
+	encoded, err := json.Marshal(val)
+	if err != nil {
+		return err
+	}
+	m.store[key] = string(encoded)
+	return nil
 }
-func (m *mockRedis) Delete(key string) bool                         { delete(m.store, key); return true }
-func (m *mockRedis) Client() *goredis.Client                        { return nil }
-func (m *mockRedis) Ping() bool                                     { return true }
-func (m *mockRedis) Exists(key string) bool                         { _, ok := m.store[key]; return ok }
-func (m *mockRedis) Expire(key string, ttl time.Duration) bool      { return true }
+func (m *mockRedis) Delete(key string) bool                    { delete(m.store, key); return true }
+func (m *mockRedis) Client() *goredis.Client                   { return nil }
+func (m *mockRedis) Ping() bool                                { return true }
+func (m *mockRedis) Exists(key string) bool                    { _, ok := m.store[key]; return ok }
+func (m *mockRedis) Expire(key string, ttl time.Duration) bool { return true }
 func (m *mockRedis) RateLimit(key string, limit int, window time.Duration) (bool, error) {
 	return true, nil
 }
@@ -65,6 +74,45 @@ func (m *mockRedis) InvalidatePrefix(prefix string) error {
 	}
 	return nil
 }
+
+func (m *mockRedis) Scan(pattern string) []string {
+	var keys []string
+	for key := range m.store {
+		if strings.Contains(key, strings.Trim(pattern, "*")) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+func (m *mockRedis) Del(key string) error {
+	delete(m.store, key)
+	return nil
+}
+
+func (m *mockRedis) Dels(keys []string) error {
+	for _, key := range keys {
+		delete(m.store, key)
+	}
+	return nil
+}
+
+func (m *mockRedis) RotateRefreshSession(refreshKey, expectedToken, newToken, sessionKey string, session interface{}, ttl time.Duration) (bool, error) {
+	if m.store[refreshKey] != expectedToken {
+		return false, nil
+	}
+	encoded, err := json.Marshal(session)
+	if err != nil {
+		return false, err
+	}
+	m.store[refreshKey] = newToken
+	m.store[sessionKey] = string(encoded)
+	return true, nil
+}
+
+func (m *mockRedis) Close() error                                 { return nil }
+func (m *mockRedis) Publish(channel string, payload []byte) error { return nil }
+func (m *mockRedis) Subscribe(channel string) *goredis.PubSub     { return nil }
 
 func TestNewAPI_RouteRegistration(t *testing.T) {
 	logger, closeLogger, _ := logging.NewLogger(logging.Config{

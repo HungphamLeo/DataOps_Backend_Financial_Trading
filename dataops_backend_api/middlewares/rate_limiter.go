@@ -5,40 +5,47 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 //
 // Zero-Trust Architecture: KHÔNG giả định request nào là an toàn dù từ internal network.
-//   Mọi request phải được: (1) authenticate, (2) authorize, (3) rate-limited.
-//   "Never trust, always verify" — ngay cả service-to-service calls.
+//
+//	Mọi request phải được: (1) authenticate, (2) authorize, (3) rate-limited.
+//	"Never trust, always verify" — ngay cả service-to-service calls.
 //
 // Rate Limiting Strategy — Tại sao IP-based là không đủ:
-//   Vấn đề: Văn phòng lớn dùng NAT Gateway → 1000 nhân viên có chung 1 IP.
-//   IP-based limit → chặn nhầm toàn văn phòng khi 1 người abuse.
-//   Giải pháp tốt hơn: API Key/User Token-based rate limit (ST07 TODO).
+//
+//	Vấn đề: Văn phòng lớn dùng NAT Gateway → 1000 nhân viên có chung 1 IP.
+//	IP-based limit → chặn nhầm toàn văn phòng khi 1 người abuse.
+//	Giải pháp tốt hơn: API Key/User Token-based rate limit (ST07 TODO).
 //
 // Thuật toán Fixed Window Counter:
-//   Mỗi "window" = khoảng thời gian cố định (e.g. 1 phút).
-//   window_id = Unix_epoch_seconds / window_size_seconds.
-//   Redis key: "ratelimit:{clientIP}:{window_id}" → INCR và Expire.
-//   Trade-off vs Sliding Window:
-//     Fixed window: O(1) memory, nhưng burst gấp đôi tại boundary
-//     (N requests cuối window + N requests đầu window tiếp theo).
-//     Sliding window log: chính xác hơn nhưng O(requests) memory.
-//     Token Bucket: smooth limiting, memory-efficient — ideal cho production (TODO).
+//
+//	Mỗi "window" = khoảng thời gian cố định (e.g. 1 phút).
+//	window_id = Unix_epoch_seconds / window_size_seconds.
+//	Redis key: "ratelimit:{clientIP}:{window_id}" → INCR và Expire.
+//	Trade-off vs Sliding Window:
+//	  Fixed window: O(1) memory, nhưng burst gấp đôi tại boundary
+//	  (N requests cuối window + N requests đầu window tiếp theo).
+//	  Sliding window log: chính xác hơn nhưng O(requests) memory.
+//	  Token Bucket: smooth limiting, memory-efficient — ideal cho production (TODO).
 //
 // Fail Open (vs Fail Closed):
-//   Khi Redis unavailable → middleware cho phép request qua (fail open).
-//   Lý do: Redis tạm thời chết không nên kéo theo toàn bộ API down.
-//   Đánh đổi: trong window Redis outage, rate limit bị bypass.
-//   Production: alert khi Redis down + có fallback in-memory counter.
+//
+//	Khi Redis unavailable → middleware cho phép request qua (fail open).
+//	Lý do: Redis tạm thời chết không nên kéo theo toàn bộ API down.
+//	Đánh đổi: trong window Redis outage, rate limit bị bypass.
+//	Production: alert khi Redis down + có fallback in-memory counter.
 //
 // HTTP Headers chuẩn (TODO ST07):
-//   X-RateLimit-Limit:     100      — max requests/window
-//   X-RateLimit-Remaining: 47       — còn lại
-//   X-RateLimit-Reset:     1700000  — epoch khi window reset
-//   Giúp client biết khi nào nên retry thay vì hammer server.
+//
+//	X-RateLimit-Limit:     100      — max requests/window
+//	X-RateLimit-Remaining: 47       — còn lại
+//	X-RateLimit-Reset:     1700000  — epoch khi window reset
+//	Giúp client biết khi nào nên retry thay vì hammer server.
 package middlewares
 
 import (
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -82,51 +89,51 @@ func (r *RateLimiterMiddleware) Limit() gin.HandlerFunc {
 		}
 
 		// ST07: prefer API key / user token over IP
-        apiKey := c.GetHeader("X-API-Key")
-        if apiKey == "" {
-            apiKey = c.GetHeader("Authorization")
-            if strings.HasPrefix(apiKey, "Bearer ") {
-                apiKey = strings.TrimPrefix(apiKey, "Bearer ")
-            }
-        }
-        if apiKey == "" {
-            c.Next()
-            return
-        }
+		apiKey := c.GetHeader("X-API-Key")
+		if apiKey == "" {
+			apiKey = c.GetHeader("Authorization")
+			if strings.HasPrefix(apiKey, "Bearer ") {
+				apiKey = strings.TrimPrefix(apiKey, "Bearer ")
+			}
+		}
+		if apiKey == "" {
+			c.Next()
+			return
+		}
 
-        windowID := time.Now().Unix() / int64(r.window.Seconds())
-        key := fmt.Sprintf("ratelimit:%s:%d", apiKey, windowID)
+		windowID := time.Now().Unix() / int64(r.window.Seconds())
+		key := fmt.Sprintf("ratelimit:%s:%d", apiKey, windowID)
 
-        ctx := c.Request.Context()
-        count, err := r.redisClient.Incr(ctx, key).Result()
-        if err != nil {
-            c.Next()
-            return
-        }
-        if count == 1 {
-            _ = r.redisClient.Expire(ctx, key, r.window).Err()
-        }
+		ctx := c.Request.Context()
+		count, err := r.redisClient.Incr(ctx, key).Result()
+		if err != nil {
+			c.Next()
+			return
+		}
+		if count == 1 {
+			_ = r.redisClient.Expire(ctx, key, r.window).Err()
+		}
 
-        limit := int64(100)
-        remaining := limit - count
-        if remaining < 0 {
-            remaining = 0
-        }
+		limit := int64(100)
+		remaining := limit - count
+		if remaining < 0 {
+			remaining = 0
+		}
 
-        reset := (time.Now().Unix() / int64(r.window.Seconds()) + 1) * int64(r.window.Seconds())
+		reset := (time.Now().Unix()/int64(r.window.Seconds()) + 1) * int64(r.window.Seconds())
 
-        c.Header("X-RateLimit-Limit", strconv.FormatInt(limit, 10))
-        c.Header("X-RateLimit-Remaining", strconv.FormatInt(remaining, 10))
-        c.Header("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
+		c.Header("X-RateLimit-Limit", strconv.FormatInt(limit, 10))
+		c.Header("X-RateLimit-Remaining", strconv.FormatInt(remaining, 10))
+		c.Header("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
 
-        if count > limit {
-            c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-                "error":       "rate limit exceeded",
-                "retry_after": r.window.Seconds(),
-            })
-            return
-        }
+		if count > limit {
+			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
+				"error":       "rate limit exceeded",
+				"retry_after": r.window.Seconds(),
+			})
+			return
+		}
 
-        c.Next()
-    }
+		c.Next()
+	}
 }

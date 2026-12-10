@@ -49,15 +49,18 @@ type Config struct {
 		GRPCURL    string // default: localhost:50051
 		TimeoutSec int    // default: 5s
 	}
-<<<<<<< HEAD
-=======
 	// Pre-trade risk limits
 	Risk struct {
 		MaxAllocationPct  float64 // RISK_MAX_ALLOCATION_PCT, default 30 (% NAV / 1 mã)
 		MinMarginRatioPct float64 // RISK_MIN_MARGIN_RATIO_PCT, default 0 (tắt)
 		PreTradeEnforce   bool    // RISK_PRETRADE_ENFORCE, default true — chặn lệnh khi vi phạm
 	}
->>>>>>> 20261010_data_processing
+	Cache struct {
+		Enabled                bool
+		InfluxVWAPTTLSeconds   int
+		InfluxOHLCVTTLSeconds  int
+		CardinalityAlertSeries int
+	}
 }
 
 func FromEnv() (*Config, error) {
@@ -84,23 +87,25 @@ func FromEnv() (*Config, error) {
 
 	cfg.App.Mode = cfg.Web.Mode
 
-	cfg.Binance.BaseURL   = utils.GetEnv("BINANCE_BASE_URL", "https://api.binance.com")
-	cfg.Binance.APIKey    = utils.GetEnv("BINANCE_API_KEY", "")
+	cfg.Binance.BaseURL = utils.GetEnv("BINANCE_BASE_URL", "https://api.binance.com")
+	cfg.Binance.APIKey = utils.GetEnv("BINANCE_API_KEY", "")
 	cfg.Binance.SecretKey = utils.GetEnv("BINANCE_SECRET_KEY", "")
 
-	cfg.TCBS.BaseURL  = utils.GetEnv("TCBS_BASE_URL", "https://openapi.tcbs.com.vn")
-	cfg.TCBS.APIKey   = utils.GetEnv("TCBS_API_KEY", "")
+	cfg.TCBS.BaseURL = utils.GetEnv("TCBS_BASE_URL", "https://openapi.tcbs.com.vn")
+	cfg.TCBS.APIKey = utils.GetEnv("TCBS_API_KEY", "")
 	cfg.TCBS.JWTToken = utils.GetEnv("TCBS_JWT_TOKEN", "")
 
-	cfg.Batch.GRPCURL    = utils.GetEnv("BATCH_GRPC_URL", "localhost:50051")
+	cfg.Batch.GRPCURL = utils.GetEnv("BATCH_GRPC_URL", "localhost:50051")
 	cfg.Batch.TimeoutSec = utils.GetEnvInt("BATCH_TIMEOUT_SEC", 5)
 
-<<<<<<< HEAD
-=======
 	cfg.Risk.MaxAllocationPct = float64(utils.GetEnvInt("RISK_MAX_ALLOCATION_PCT", 30))
 	cfg.Risk.MinMarginRatioPct = float64(utils.GetEnvInt("RISK_MIN_MARGIN_RATIO_PCT", 0))
 	cfg.Risk.PreTradeEnforce = utils.GetEnvBool("RISK_PRETRADE_ENFORCE", true)
 
->>>>>>> 20261010_data_processing
+	cfg.Cache.Enabled = utils.GetEnvBool("INFLUX_CACHE_ENABLED", true)
+	cfg.Cache.InfluxVWAPTTLSeconds = utils.GetEnvInt("INFLUX_VWAP_CACHE_TTL_SECONDS", 30)
+	cfg.Cache.InfluxOHLCVTTLSeconds = utils.GetEnvInt("INFLUX_OHLCV_CACHE_TTL_SECONDS", 30)
+	cfg.Cache.CardinalityAlertSeries = utils.GetEnvInt("INFLUX_CARDINALITY_ALERT_SERIES", 1000000)
+
 	return cfg, nil
 }

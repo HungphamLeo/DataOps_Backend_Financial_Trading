@@ -65,8 +65,6 @@ type TCBSPlaceStockOrderResponse struct {
 	Message   string `json:"message,omitempty"`
 }
 
-<<<<<<< HEAD
-=======
 // TCBSCancelStockOrderResponse là kết quả hủy lệnh cổ phiếu cơ sở
 type TCBSCancelStockOrderResponse struct {
 	OrderNo   string `json:"order_no"`
@@ -92,7 +90,6 @@ type TCBSModifyStockOrderResponse struct {
 	Message   string `json:"message,omitempty"`
 }
 
->>>>>>> 20261010_data_processing
 // TCBSDerivativePositionRecord là vị thế phái sinh đang mở
 // Endpoint: GET /khronos/v1/account/portfolio/status
 type TCBSDerivativePositionRecord struct {
@@ -125,8 +122,6 @@ type TCBSPlaceDerivOrderResponse struct {
 	PKOrderNo string `json:"pk_order_no,omitempty"`
 	Message   string `json:"message,omitempty"`
 }
-<<<<<<< HEAD
-=======
 
 // TCBSCancelDerivOrderResponse là kết quả hủy lệnh phái sinh
 type TCBSCancelDerivOrderResponse struct {
@@ -134,4 +129,3 @@ type TCBSCancelDerivOrderResponse struct {
 	OrderNo string `json:"order_no,omitempty"`
 	Message string `json:"message,omitempty"`
 }
->>>>>>> 20261010_data_processing
