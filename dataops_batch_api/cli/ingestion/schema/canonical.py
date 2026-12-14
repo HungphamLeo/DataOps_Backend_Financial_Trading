@@ -4,8 +4,7 @@ canonical.py — Canonical Data Model Mapper Functions.
 Vai trò duy nhất: convert validated source-specific records
 → dict với field names khớp với CanonicalOHLCV / CanonicalTrade
 trong dataops_protobuf/market-data/market_data.proto.
-
-⚠️  SOURCE OF TRUTH: dataops_protobuf/market-data/market_data.proto
+SOURCE OF TRUTH: dataops_protobuf/market-data/market_data.proto
     Khi thêm/sửa field trong .proto → phải update file này cùng commit.
 
 Layering:

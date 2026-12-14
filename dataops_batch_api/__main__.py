@@ -112,3 +112,11 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# docker exec dataops-batch-api python /app/__main__.py run binance-4h
+# docker exec dataops-batch-api python /app/__main__.py run binance-1d
+# docker exec dataops-batch-api python /app/__main__.py run tcbs-eod
+# docker exec dataops-batch-api python /app/__main__.py run tcbs-bsa
+# docker exec dataops-batch-api python /app/__main__.py run tcbs-margin
+# docker exec dataops-batch-api python /app/__main__.py run benchmark-index

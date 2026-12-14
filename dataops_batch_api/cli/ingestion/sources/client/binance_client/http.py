@@ -39,14 +39,8 @@ logger = logger_manager.get_logger(__name__)
 
 # ─── Base URLs (mirror từ binance_constants.yaml) ─────────────────────────────
 _SPOT_BASE_URL         = "https://api.binance.com"
-<<<<<<< HEAD
-_FUTURES_USDM_BASE_URL = "https://fapi.binance.com"
-_TESTNET_SPOT_BASE_URL = "https://testnet.binance.vision"
-_TESTNET_FUTURES_URL   = "https://testnet.binancefuture.com"
-=======
 _TESTNET_SPOT_BASE_URL = "https://testnet.binance.vision"
 
->>>>>>> 20261010_data_processing
 
 
 class BinanceClientBase:
@@ -156,17 +150,11 @@ class BinanceClientBase:
         Returns:
             Configured BinanceClientBase (hoặc subclass).
         """
-        is_testnet = os.getenv("BINANCE_TESTNET", "false").lower() == "true"
-
-<<<<<<< HEAD
         if is_futures:
-            base_url = _TESTNET_FUTURES_URL if is_testnet else _FUTURES_USDM_BASE_URL
-        else:
-            base_url = _TESTNET_SPOT_BASE_URL if is_testnet else _SPOT_BASE_URL
-=======
-        base_url = _TESTNET_SPOT_BASE_URL if is_testnet else _SPOT_BASE_URL
->>>>>>> 20261010_data_processing
+            raise ValueError("UM Futures is not supported by this Spot client")
 
+        is_testnet = os.getenv("BINANCE_TESTNET", "false").lower() == "true"
+        base_url = _TESTNET_SPOT_BASE_URL if is_testnet else _SPOT_BASE_URL
         return cls(
             base_url=base_url,
             api_key=os.getenv("BINANCE_API_KEY", ""),

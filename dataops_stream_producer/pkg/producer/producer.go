@@ -57,12 +57,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/IBM/sarama"
 )
+
+var tradeTimingLogsEnabled = os.Getenv("TRADE_TIMING_LOGS") == "true"
 
 // Producer là interface — abstracts away Kafka + Avro details từ callers
 // LEARN: Callers chỉ biết PublishTrade, PublishOrderBook... không cần biết Kafka bên dưới
@@ -313,11 +316,26 @@ func (p *kafkaProducer) registerSchemas() error {
 //	→ Spark Structured Streaming dùng event time này để định nghĩa window boundaries.
 //	→ Cho phép Watermark hoạt động chính xác dù message đến muộn (late arrival).
 func (p *kafkaProducer) PublishTrade(ctx context.Context, instID string, event TradeEvent) error {
+	publishStartedAt := time.Now()
 	ApplyTradeIdempotencyKey(&event, "binance")
+
+	serializeStartedAt := time.Now()
 	payload, err := p.serializeAvro(p.tradeSchemaID, event)
 	if err != nil {
+		if tradeTimingLogsEnabled {
+			log.Printf(
+				"[TradeTiming] stage=publish_trade topic=%s symbol=%s trade_id=%s serialize_ms=%d send_path_ms=0 total_ms=%d error=%v",
+				constants.TopicBinanceTrades,
+				instID,
+				event.TradeID,
+				time.Since(serializeStartedAt).Milliseconds(),
+				time.Since(publishStartedAt).Milliseconds(),
+				err,
+			)
+		}
 		return p.sendToDLQ(constants.TopicBinanceTradesDLQ, instID, event, err)
 	}
+	serializeDuration := time.Since(serializeStartedAt)
 
 	msg := &sarama.ProducerMessage{
 		Topic: constants.TopicBinanceTrades,
@@ -327,7 +345,22 @@ func (p *kafkaProducer) PublishTrade(ctx context.Context, instID string, event T
 		Timestamp: time.UnixMilli(event.TsMs),
 	}
 
-	if err := p.sendWithResilience(msg); err != nil {
+	sendStartedAt := time.Now()
+	err = p.sendWithResilience(msg)
+	sendDuration := time.Since(sendStartedAt)
+	if tradeTimingLogsEnabled {
+		log.Printf(
+			"[TradeTiming] stage=publish_trade topic=%s symbol=%s trade_id=%s serialize_ms=%d send_path_ms=%d total_ms=%d error=%v",
+			msg.Topic,
+			instID,
+			event.TradeID,
+			serializeDuration.Milliseconds(),
+			sendDuration.Milliseconds(),
+			time.Since(publishStartedAt).Milliseconds(),
+			err,
+		)
+	}
+	if err != nil {
 		log.Printf("[Producer] load shedding topic=%s error=%v", msg.Topic, err)
 		return err
 	}
@@ -567,6 +600,7 @@ func (p *kafkaProducer) PublishContractViolation(
 	payload []byte,
 	reason string,
 ) error {
+	publishStartedAt := time.Now()
 	source := "binance"
 	if strings.Contains(originalTopic, "orderbook") {
 		source = "binance_orderbook"
@@ -575,6 +609,7 @@ func (p *kafkaProducer) PublishContractViolation(
 	}
 	contracts.RecordViolation(reason, source)
 
+	marshalStartedAt := time.Now()
 	dlqPayload, err := json.Marshal(map[string]interface{}{
 		"source":         "binance",
 		"original_topic": originalTopic,
@@ -583,12 +618,24 @@ func (p *kafkaProducer) PublishContractViolation(
 		"event":          json.RawMessage(payload),
 	})
 	if err != nil {
+		if tradeTimingLogsEnabled {
+			log.Printf(
+				"[TradeTiming] stage=contract_violation_dlq topic=%s key=%s reason=%s marshal_ms=%d kafka_send_ms=0 total_ms=%d error=%v",
+				constants.TopicContractViolationsDLQ,
+				key,
+				reason,
+				time.Since(marshalStartedAt).Milliseconds(),
+				time.Since(publishStartedAt).Milliseconds(),
+				err,
+			)
+		}
 		log.Printf(
 			"[ST14] failed to marshal contract violation payload: %v",
 			err,
 		)
 		return err
 	}
+	marshalDuration := time.Since(marshalStartedAt)
 
 	dlqMessage := &sarama.ProducerMessage{
 		Topic: constants.TopicContractViolationsDLQ,
@@ -610,7 +657,22 @@ func (p *kafkaProducer) PublishContractViolation(
 		},
 	}
 
-	if _, _, err := p.dlqProducer.SendMessage(dlqMessage); err != nil {
+	sendStartedAt := time.Now()
+	_, _, err = p.dlqProducer.SendMessage(dlqMessage)
+	sendDuration := time.Since(sendStartedAt)
+	if tradeTimingLogsEnabled {
+		log.Printf(
+			"[TradeTiming] stage=contract_violation_dlq topic=%s key=%s reason=%s marshal_ms=%d kafka_send_ms=%d total_ms=%d error=%v",
+			constants.TopicContractViolationsDLQ,
+			key,
+			reason,
+			marshalDuration.Milliseconds(),
+			sendDuration.Milliseconds(),
+			time.Since(publishStartedAt).Milliseconds(),
+			err,
+		)
+	}
+	if err != nil {
 		log.Printf(
 			"[ST14] contract violation DLQ write failed topic=%s key=%s reason=%s error=%v",
 			constants.TopicContractViolationsDLQ,

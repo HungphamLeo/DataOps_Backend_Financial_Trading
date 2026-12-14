@@ -54,6 +54,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,6 +62,8 @@ import (
 
 	"github.com/gorilla/websocket"
 )
+
+var tradeTimingLogsEnabled = os.Getenv("TRADE_TIMING_LOGS") == "true"
 
 // BinanceProducer quản lý tất cả WebSocket connections đến Binance
 // 1 goroutine per trading pair
@@ -175,12 +178,13 @@ func (p *BinanceProducer) connectAndStream(ctx context.Context, symbol string) e
 			if err := conn.SetReadDeadline(time.Now().Add(readDeadline)); err != nil {
 				return fmt.Errorf("set read deadline: %w", err)
 			}
+			readStartedAt := time.Now()
 			_, msgBytes, err := conn.ReadMessage()
 			if err != nil {
 				return fmt.Errorf("read error: %w", err)
 			}
 			receivedAt := time.Now()
-			p.handleMessage(symbol, msgBytes, receivedAt)
+			p.handleMessage(symbol, msgBytes, receivedAt, receivedAt.Sub(readStartedAt))
 		}
 	}
 }
@@ -195,7 +199,12 @@ func (p *BinanceProducer) connectAndStream(ctx context.Context, symbol string) e
 // RANH GIỚI LAYER: Producer chỉ làm 1 việc — forward raw event lên Kafka.
 // Aggregation (VWAP, buyVol/sellVol accumulation) là trách nhiệm của dataops_processing (Spark).
 // Redis ticker chỉ lưu snapshot thuần — không tích lũy state liên message.
-func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt time.Time) {
+func (p *BinanceProducer) handleMessage(
+	symbol string,
+	raw []byte,
+	receivedAt time.Time,
+	websocketReadWait time.Duration,
+) {
 	var envelope BinanceCombinedStreamMsg
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return
@@ -251,12 +260,14 @@ func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt ti
 		if rawTrade.IsBuyerMaker {
 			side = "sell" // Buyer is maker => Seller is taker (aggressive)
 		}
+		validationStartedAt := time.Now()
 		violations := p.contract.ValidateTrade(
 			price,
 			size,
 			side,
 			rawTrade.TradeTime,
 		)
+		validationDuration := time.Since(validationStartedAt)
 		if len(violations) > 0 {
 			log.Printf("[BinanceProducer] [%s] trade validation violations: %v", symbol, violations)
 			for _, violation := range violations {
@@ -275,16 +286,19 @@ func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt ti
 					eventTradeDelayMs := rawTrade.EventTime - rawTrade.TradeTime
 					maxAllowedMs := p.contract.Trade.MaxClockDriftSeconds * 1000
 					log.Printf(
-						"[BinanceProducer] [%s] timestamp_clock_drift trade_id=%d trade_time_ms=%d event_time_ms=%d received_at_ms=%d ingestion_now_ms=%d received_minus_event_ms=%d ingestion_minus_received_ms=%d ingestion_minus_event_ms=%d event_minus_trade_ms=%d signed_trade_drift_ms=%d abs_trade_drift_ms=%d max_allowed_ms=%d",
+						"[BinanceProducer] [%s] timestamp_clock_drift trade_id=%d trade_time_ms=%d event_time_ms=%d received_at_ms=%d ingestion_now_ms=%d received_minus_event_ms=%d ingestion_minus_received_ms=%d ingestion_minus_event_ms=%d event_minus_trade_ms=%d signed_trade_drift_ms=%d abs_trade_drift_ms=%d max_allowed_ms=%d websocket_read_wait_ms=%d read_to_validate_ms=%d validate_duration_ms=%d",
 						symbol, rawTrade.TradeID, rawTrade.TradeTime, rawTrade.EventTime,
 						receivedAtMs, nowMs, receivedEventDelayMs, ingestionReceivedDelayMs,
 						ingestionEventDelayMs, eventTradeDelayMs, driftMs, absDriftMs, maxAllowedMs,
+						websocketReadWait.Milliseconds(), time.Since(receivedAt).Milliseconds(),
+						validationDuration.Milliseconds(),
 					)
 					break
 				}
 			}
 			for _, violation := range violations {
 				dlqPublishStartedAt := time.Now()
+				readToDLQStartMs := time.Since(receivedAt).Milliseconds()
 				publishErr := p.producer.PublishContractViolation(
 					ctx,
 					constants.TopicBinanceTradeTicks,
@@ -294,8 +308,10 @@ func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt ti
 				)
 				if violation == contracts.ViolationClockDrift {
 					log.Printf(
-						"[BinanceProducer] [%s] timestamp_clock_drift_dlq trade_id=%d publish_duration_ms=%d publish_error=%v",
-						symbol, rawTrade.TradeID, time.Since(dlqPublishStartedAt).Milliseconds(), publishErr,
+						"[BinanceProducer] [%s] timestamp_clock_drift_dlq trade_id=%d websocket_read_wait_ms=%d read_to_dlq_start_ms=%d publish_duration_ms=%d read_to_dlq_complete_ms=%d publish_error=%v",
+						symbol, rawTrade.TradeID, websocketReadWait.Milliseconds(), readToDLQStartMs,
+						time.Since(dlqPublishStartedAt).Milliseconds(), time.Since(receivedAt).Milliseconds(),
+						publishErr,
 					)
 				}
 			}
@@ -327,8 +343,25 @@ func (p *BinanceProducer) handleMessage(symbol string, raw []byte, receivedAt ti
 			InstType:   "SPOT",
 		}
 		producer.ApplyTradeIdempotencyKey(&tradeEvent, "binance")
-		if err := p.producer.PublishTrade(ctx, symbol, tradeEvent); err != nil {
-			log.Printf("[BinanceProducer] [%s] publish trade error: %v", symbol, err)
+		publishStartedAt := time.Now()
+		readToPublishStartMs := time.Since(receivedAt).Milliseconds()
+		publishErr := p.producer.PublishTrade(ctx, symbol, tradeEvent)
+		publishDuration := time.Since(publishStartedAt)
+		if publishErr != nil {
+			log.Printf("[BinanceProducer] [%s] publish trade error: %v", symbol, publishErr)
+		}
+		if tradeTimingLogsEnabled {
+			log.Printf(
+				"[TradeTiming] stage=websocket_trade symbol=%s trade_id=%d event_age_at_read_ms=%d websocket_read_wait_ms=%d read_to_publish_start_ms=%d publish_call_ms=%d read_to_publish_complete_ms=%d error=%v",
+				symbol,
+				rawTrade.TradeID,
+				receivedAt.UnixMilli()-rawTrade.TradeTime,
+				websocketReadWait.Milliseconds(),
+				readToPublishStartMs,
+				publishDuration.Milliseconds(),
+				time.Since(receivedAt).Milliseconds(),
+				publishErr,
+			)
 		}
 
 	case strings.Contains(envelope.Stream, "@depth"):
