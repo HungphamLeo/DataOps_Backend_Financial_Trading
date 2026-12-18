@@ -276,20 +276,6 @@ class OrderFlowStreamingJob(BaseProcessingJob):
             raw_stream
             .select(parse_trade_udf(F.col("value")).alias("trade"))
             .filter(F.col("trade").isNotNull())
-            .filter(is_buy | is_sell)          # side không xác định → loại, tránh làm lệch delta
-            .select(
-                F.col("trade.symbol").alias("symbol"),
-                F.col("trade.size").alias("size"),
-                is_buy.alias("is_buy"),
-                (F.col("trade.ts_ms") / 1000).cast(TimestampType()).alias("event_time"),
-            )
-        )
-
-        order_flow = (
-        parsed = (
-            raw_stream
-            .select(parse_trade_udf(F.col("value")).alias("trade"))
-            .filter(F.col("trade").isNotNull())
             .filter(is_buy | is_sell)
             .select(
                 F.col("trade.symbol").alias("symbol"),
@@ -302,7 +288,10 @@ class OrderFlowStreamingJob(BaseProcessingJob):
             .filter(F.col("event_time").isNotNull())
             # ST05: ngăn late rows bám quá lâu trong state
             .filter(F.col("event_time") >= F.current_timestamp() - late_data_cutoff)
-            )
+        )
+
+        order_flow = (
+            parsed
             .withWatermark("event_time", cfg.watermark)
             .groupBy(
                 F.window("event_time", cfg.window_duration).alias("window"),

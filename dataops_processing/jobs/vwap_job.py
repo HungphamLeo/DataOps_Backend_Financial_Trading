@@ -388,14 +388,14 @@ class VWAPStreamingJob(BaseProcessingJob):
             .select(
                 F.col("partition").alias("kafka_partition"),
                 F.col("offset").alias("kafka_offset"),
-                F.col("trade.trade_id").alias("trade_id"),
-                F.col("trade.idempotency_key").alias("idempotency_key"),
                 parse_trade_udf(F.col("value")).alias("trade"),
             )
             .filter(F.col("trade").isNotNull())
             .select(
                 "kafka_partition",
                 "kafka_offset",
+                F.col("trade.trade_id").alias("trade_id"),
+                F.col("trade.idempotency_key").alias("idempotency_key"),
                 F.col("trade.symbol").alias("symbol"),
                 F.col("trade.price").alias("price"),
                 F.col("trade.size").alias("size"),

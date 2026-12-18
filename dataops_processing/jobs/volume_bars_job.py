@@ -19,7 +19,7 @@ ST11 — LAKEHOUSE COMPACTION, VACUUM & COPY-ON-WRITE DEFENSE (PLAN_REPO03)
 
 VẤN ĐỀ — Small Files Problem:
   Streaming pipeline (Kafka → Spark → Delta) ghi liên tục → hàng nghìn file Parquet 10KB/phút.
-  Sau 3 tháng: hàng triệu file nhỏ trên MinIO/S3.
+  Sau 3 tháng: hàng triệu file nhỏ trên rustfs/S3.
 
   Khi Spark/Trino query bảng volume_bars:
     → Engine phải gọi S3 LIST API (hàng nghìn round trips).
@@ -54,7 +54,7 @@ COPY-ON-WRITE (CoW) Write Amplification:
   Giải pháp: dùng Merge-on-Read (MOR) cho write-heavy workload (Delta streaming writer).
 
 Batch Job Partitioning Strategy:
-  .partitionBy("symbol"): mỗi symbol có thư mục riêng trên MinIO.
+  .partitionBy("symbol"): mỗi symbol có thư mục riêng trên rustfs.
     → Query WHERE symbol='BTCUSDT' → đọc đúng 1 thư mục (partition pruning).
     → Không có partition = full scan toàn bộ volume_bars table cho mỗi query.
   overwrite mode với overwriteSchema: mỗi lần chạy batch → replace toàn bộ (idempotent).
@@ -211,7 +211,7 @@ class VolumeBarsBatchJob(BaseProcessingJob):
             return {"written": 0, "symbols": [], "errors": 0}
 
         s = self.settings.spark
-        m = self.settings.minio
+        m = self.settings.rustfs
 
         created_spark_internally = False
         if spark is None:

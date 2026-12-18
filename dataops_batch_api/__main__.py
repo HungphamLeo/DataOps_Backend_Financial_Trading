@@ -120,3 +120,4 @@ if __name__ == "__main__":
 # docker exec dataops-batch-api python /app/__main__.py run tcbs-bsa
 # docker exec dataops-batch-api python /app/__main__.py run tcbs-margin
 # docker exec dataops-batch-api python /app/__main__.py run benchmark-index
+#docker compose --env-file ../.env exec dataops-batch-api   python /app/__main__.py scheduler

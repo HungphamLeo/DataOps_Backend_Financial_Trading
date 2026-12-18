@@ -10,7 +10,7 @@
 //   - Compaction: gộp nhiều file nhỏ thành file lớn để đọc nhanh hơn
 //
 // DuckDB: SQL engine chạy in-process (không cần server riêng)
-//   - Đọc Parquet/Delta files trực tiếp trên MinIO/S3
+//   - Đọc Parquet/Delta files trực tiếp trên Rustfs/S3
 //   - Phù hợp cho API queries (single-user, low concurrency)
 //   - Spark phù hợp hơn cho batch processing (nhiều dữ liệu, nhiều users)
 
@@ -37,14 +37,14 @@ type Repository interface {
 	Close() error
 }
 
-// deltaRepo kết nối DuckDB và trỏ vào MinIO storage
+// deltaRepo kết nối DuckDB và trỏ vào Rustfs storage
 type deltaRepo struct {
 	db       *sql.DB
 	s3Bucket string
 	s3Prefix string
 }
 
-// NewRepository khởi tạo DuckDB với S3/MinIO extension
+// NewRepository khởi tạo DuckDB với S3/Rustfs extension
 // LEARN: DuckDB có thể đọc file từ S3 bằng httpfs extension
 func NewRepository(cfg *configuration.Config) (Repository, error) {
 	// Mở DuckDB in-memory (":memory:") — không ghi file xuống disk
@@ -53,7 +53,7 @@ func NewRepository(cfg *configuration.Config) (Repository, error) {
 		return nil, fmt.Errorf("open duckdb: %w", err)
 	}
 
-	// Cài đặt extensions và cấu hình S3/MinIO
+	// Cài đặt extensions và cấu hình S3/Rustfs
 	// LEARN: DuckDB extensions = plugins thêm tính năng (httpfs cho S3, delta cho Delta Lake)
 	setupSQL := fmt.Sprintf(`
 INSTALL httpfs;
@@ -67,9 +67,9 @@ SET s3_secret_access_key='%s';
 SET s3_region='us-east-1';
 SET s3_use_ssl=false;
 SET s3_url_style='path';`,
-		cfg.MinIO.Endpoint,
-		cfg.MinIO.AccessKey,
-		cfg.MinIO.SecretKey,
+		cfg.Rustfs.Endpoint,
+		cfg.Rustfs.AccessKey,
+		cfg.Rustfs.SecretKey,
 	)
 
 	if _, err := db.ExecContext(context.Background(), setupSQL); err != nil {
@@ -78,7 +78,7 @@ SET s3_url_style='path';`,
 
 	return &deltaRepo{
 		db:       db,
-		s3Bucket: cfg.MinIO.Bucket,
+		s3Bucket: cfg.Rustfs.Bucket,
 		s3Prefix: "delta",
 	}, nil
 }

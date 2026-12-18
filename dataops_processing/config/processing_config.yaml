@@ -1,7 +1,7 @@
 # =============================================================================
 # processing_config.yaml — Single source of truth cho dataops_processing
 #
-# Tất cả tham số tech stack (Spark, Kafka, InfluxDB, MinIO, job params)
+# Tất cả tham số tech stack (Spark, Kafka, InfluxDB, RUSTFS, job params)
 # đều khai báo ở đây. Không hardcode trong source code.
 #
 # Env vars chỉ dùng để OVERRIDE giá trị tại đây (12-Factor pattern).
@@ -33,11 +33,11 @@ influxdb:
   bucket: "market-data"                 # override: env INFLUXDB_BUCKET
   write_precision: "ns"                 # nanosecond — khớp với Flux query backend
 
-# ─── MinIO / S3A ──────────────────────────────────────────────────────────────
-minio:
-  endpoint: "http://minio:9010"         # override: env MINIO_ENDPOINT
-  access_key: "minioadmin"              # override: env MINIO_ACCESS_KEY
-  secret_key: "minioadmin"             # override: env MINIO_SECRET_KEY
+# ─── rustfs / S3A ──────────────────────────────────────────────────────────────
+rustfs:
+  endpoint: "http://rustfs:9010"         # override: env rustfs_ENDPOINT
+  access_key: "rustfsadmin"              # override: env rustfs_ACCESS_KEY
+  secret_key: "rustfsadmin"             # override: env rustfs_SECRET_KEY
   path_style_access: true
   ssl_enabled: false
 
@@ -82,9 +82,9 @@ spark:
     delta_spark: "io.delta:delta-spark_2.12:3.1.0"
     hadoop_aws: "org.apache.hadoop:hadoop-aws:3.3.4"
     aws_sdk: "com.amazonaws:aws-java-sdk-bundle:1.12.262"
-      # ST12: state store trên RocksDB thay vì JVM heap mặc định.
   # Cần checkpoint bền vững để khôi phục state khi job restart.
-    state_store_provider_class: "org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider"
+  # ST12: state store trên RocksDB thay vì JVM heap mặc định.
+  state_store_provider_class: "org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider"
 
 # ─── VWAP Streaming Job ───────────────────────────────────────────────────────
 vwap_job:

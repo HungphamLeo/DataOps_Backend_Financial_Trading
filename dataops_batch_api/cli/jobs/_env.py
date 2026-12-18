@@ -12,5 +12,5 @@ def load_project_env() -> None:
     load_dotenv(_PROJECT_ROOT / ".env", override=False)
     os.environ.setdefault(
         "AWS_ENDPOINT_URL",
-        os.getenv("MINIO_HOST_ENDPOINT", "http://localhost:9010"),
+        os.getenv("RUSTFS_HOST_ENDPOINT", "http://localhost:9010"),
     )

@@ -41,7 +41,7 @@ type LineageEvent struct {
 	EventTime   time.Time         `json:"event_time"`   // Thời gian thực tế của dữ liệu
 	Stage       DataStage         `json:"stage"`        // Stage hiện tại
 	ServiceName string            `json:"service_name"` // Service đang xử lý
-	Source      string            `json:"source"`       // OKX / VPS / MinIO
+	Source      string            `json:"source"`       // OKX / VPS / Rustfs
 	Target      string            `json:"target"`       // Kafka topic / Delta table / InfluxDB
 	RecordCount int64             `json:"record_count"` // Số lượng bản ghi
 	Status      string            `json:"status"`       // SUCCESS / FAILED / RETRY

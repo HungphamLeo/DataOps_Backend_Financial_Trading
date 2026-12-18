@@ -1,7 +1,7 @@
 """
 _delta_writer.py — Shared Delta Lake writer helper cho tất cả ETL jobs.
 
-Wrap việc ghi Parquet files vào MinIO (S3A) theo chuẩn Delta Lake.
+Wrap việc ghi Parquet files vào Rustfs (S3A) theo chuẩn Delta Lake.
 Dùng deltalake (delta-rs Python binding) — không cần Spark cho batch write nhỏ.
 
 Design:
@@ -11,10 +11,10 @@ Design:
     - Tất cả paths đọc từ exchange_config.yaml — không hardcode
 
 Env vars bắt buộc:
-    AWS_ACCESS_KEY_ID     — MinIO access key
-    AWS_SECRET_ACCESS_KEY — MinIO secret key
-    AWS_ENDPOINT_URL      — http://minio:9000
-    AWS_REGION            — us-east-1 (bất kỳ, MinIO không check)
+    AWS_ACCESS_KEY_ID     — Rustfs access key
+    AWS_SECRET_ACCESS_KEY — Rustfs secret key
+    AWS_ENDPOINT_URL      
+    AWS_REGION            — us-east-1 (bất kỳ, Rustfs không check)
 """
 from __future__ import annotations
 
@@ -30,14 +30,14 @@ logger = logger_manager.get_logger(__name__)
 
 
 def _storage_options() -> Dict[str, str]:
-    """Build S3/MinIO storage options cho delta-rs."""
+    """Build S3/Rustfs storage options cho delta-rs."""
     return {
         "AWS_ACCESS_KEY_ID":     os.environ["AWS_ACCESS_KEY_ID"],
         "AWS_SECRET_ACCESS_KEY": os.environ["AWS_SECRET_ACCESS_KEY"],
-        "AWS_ENDPOINT_URL":      os.environ.get("AWS_ENDPOINT_URL", "http://minio:9000"),
+        "AWS_ENDPOINT_URL":      os.environ.get("AWS_ENDPOINT_URL", "http://rustfs:9000"),
         "AWS_REGION":            os.environ.get("AWS_REGION", "us-east-1"),
-        "AWS_ALLOW_HTTP":        "true",           # MinIO plain HTTP
-        "AWS_S3_ALLOW_UNSAFE_RENAME": "true",      # required for delta-rs on MinIO
+        "AWS_ALLOW_HTTP":        "true",           # Rustfs plain HTTP
+        "AWS_S3_ALLOW_UNSAFE_RENAME": "true",      # required for delta-rs on Rustfs
     }
 
 

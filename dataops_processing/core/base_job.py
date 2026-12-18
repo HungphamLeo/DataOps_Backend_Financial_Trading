@@ -8,7 +8,9 @@ core/base_job.py — Abstract Base Class cho tất cả các Job trong dataops_p
 """
 from __future__ import annotations
 
+import json
 from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from dataops_processing.log.logger_setup import logger_manager
@@ -76,7 +78,7 @@ class BaseProcessingJob(ABC):
             from kafka import KafkaProducer
 
             producer = KafkaProducer(
-                bootstrap_servers=self.settings.kafka.brokers,
+                bootstrap_servers=self.settings.kafka.bootstrap_servers,
                 acks="all",
                 retries=3,
                 value_serializer=lambda v: json.dumps(v, default=str).encode("utf-8"),
@@ -106,9 +108,16 @@ class BaseProcessingJob(ABC):
             logger.info("Executing job '%s' (type=%s)", self.name, self.job_type)
             return self.execute(spark=spark, **kwargs)
         except Exception as exc:
-            topic = kwargs.get("topic", self.name)
-            key = kwargs.get("key", "unknown")
-            payload = kwargs.get("payload", {})
-            self.route_to_dlq(topic, key, payload, exc)
-            logger.exception("Poison pill isolated by DLQ for job=%s topic=%s", self.name, topic)
+            dlq_topic = kwargs.get("dlq_topic")
+            dlq_payload = kwargs.get("dlq_payload")
+            if dlq_topic is not None and dlq_payload is not None:
+                self.route_to_dlq(
+                    dlq_topic,
+                    kwargs.get("dlq_key", "unknown"),
+                    dlq_payload,
+                    exc,
+                )
+                logger.exception("Poison pill isolated by DLQ for job=%s topic=%s", self.name, dlq_topic)
+            else:
+                logger.exception("Job failed; no explicit DLQ payload/topic provided: job=%s", self.name)
             return None

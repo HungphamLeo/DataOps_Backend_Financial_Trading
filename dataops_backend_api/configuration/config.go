@@ -38,7 +38,7 @@ type Config struct {
 	Redis      RedisConfig
 	Kafka      KafkaConfig
 	InfluxDB   InfluxDBConfig
-	MinIO      MinIOConfig
+	Rustfs      RustfsConfig
 	JWT        JWTConfig
 	TCBS        TCBSConfig
 	BINANCE    BINANCEConfig
@@ -82,8 +82,8 @@ type InfluxDBConfig struct {
 	Bucket string // InfluxDB bucket name
 }
 
-type MinIOConfig struct {
-	Endpoint  string // "http://minio:9000"
+type RustfsConfig struct {
+	Endpoint  string // 
 	AccessKey string // SENSITIVE
 	SecretKey string // SENSITIVE
 	Bucket    string // "binance-datalake"
@@ -167,11 +167,11 @@ func Load() (*Config, error) {
 			Org:    getEnv("INFLUXDB_ORG", "binance-vps"),
 			Bucket: getEnv("INFLUXDB_BUCKET", "binance-realtime"),
 		},
-		MinIO: MinIOConfig{
-			Endpoint:  getEnv("MINIO_ENDPOINT", "http://localhost:9000"),
-			AccessKey: mustGetEnv("MINIO_ACCESS_KEY"),
-			SecretKey: mustGetEnv("MINIO_SECRET_KEY"),
-			Bucket:    getEnv("MINIO_BUCKET", "binance-datalake"),
+		Rustfs: RustfsConfig{
+			Endpoint:  getEnv("RUSTFS_ENDPOINT", "http://localhost:9000"),
+			AccessKey: mustGetEnv("RUSTFS_ACCESS_KEY"),
+			SecretKey: mustGetEnv("RUSTFS_SECRET_KEY"),
+			Bucket:    getEnv("RUSTFS_BUCKET", "binance-datalake"),
 		},
 		JWT: JWTConfig{
 			Secret:     mustGetEnv("JWT_SECRET"),

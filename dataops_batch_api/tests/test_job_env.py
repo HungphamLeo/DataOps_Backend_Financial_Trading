@@ -8,7 +8,7 @@ from cli.jobs._env import load_project_env
 
 class TestLoadProjectEnv(unittest.TestCase):
     @patch("cli.jobs._env.load_dotenv")
-    def test_loads_repository_env_and_uses_host_minio_endpoint(self, mock_load_dotenv):
+    def test_loads_repository_env_and_uses_host_rustfs_endpoint(self, mock_load_dotenv):
         with patch.dict(os.environ, {}, clear=True):
             load_project_env()
 
@@ -18,14 +18,14 @@ class TestLoadProjectEnv(unittest.TestCase):
 
     @patch("cli.jobs._env.load_dotenv")
     def test_preserves_explicit_endpoint(self, mock_load_dotenv):
-        with patch.dict(os.environ, {"AWS_ENDPOINT_URL": "http://minio:9000"}, clear=True):
+        with patch.dict(os.environ, {"AWS_ENDPOINT_URL": "http://rustfs:9000"}, clear=True):
             load_project_env()
 
-            self.assertEqual(os.environ["AWS_ENDPOINT_URL"], "http://minio:9000")
+            self.assertEqual(os.environ["AWS_ENDPOINT_URL"], "http://rustfs:9000")
 
     @patch("cli.jobs._env.load_dotenv")
     def test_uses_configured_host_endpoint(self, mock_load_dotenv):
-        with patch.dict(os.environ, {"MINIO_HOST_ENDPOINT": "http://127.0.0.1:19010"}, clear=True):
+        with patch.dict(os.environ, {"RUSTFS_HOST_ENDPOINT": "http://127.0.0.1:19010"}, clear=True):
             load_project_env()
 
             self.assertEqual(os.environ["AWS_ENDPOINT_URL"], "http://127.0.0.1:19010")

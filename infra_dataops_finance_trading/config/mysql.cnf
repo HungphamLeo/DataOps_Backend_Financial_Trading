@@ -5,4 +5,4 @@ binlog_row_image=FULL
 server-id=1
 sync_binlog=1
 expire_logs_days=2
-max_binlog_size=0.5G
+max_binlog_size=512M

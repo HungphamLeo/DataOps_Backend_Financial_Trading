@@ -28,23 +28,24 @@ KAFKA_BOOTSTRAP="${KAFKA_BOOTSTRAP:-kafka1:9092}"
 INFLUXDB_TOKEN="${INFLUXDB_TOKEN:-PROD_SUPER_SECRET_INFLUXDB_AUTH_TOKEN}"
 INFLUXDB_ORG="${INFLUXDB_ORG:-binance-vps-platform}"
 INFLUXDB_BUCKET="${INFLUXDB_BUCKET:-market-data}"
-MINIO_BUCKET="${MINIO_BUCKET:-binance-datalake}"
 # Đọc credentials từ .env cùng cấp nếu chưa được set từ môi trường
 _ENV_FILE="$(dirname "$0")/../.env"
 if [ -f "$_ENV_FILE" ]; then
-  # Thử MINIO_ACCESS_KEY trước, fallback sang AWS_ACCESS_KEY_ID
-  MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-$(grep -m1 '^MINIO_ACCESS_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
-  MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-$(grep -m1 '^AWS_ACCESS_KEY_ID=' "$_ENV_FILE" | cut -d= -f2-)}"
-  MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-$(grep -m1 '^MINIO_SECRET_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
-  MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-$(grep -m1 '^AWS_SECRET_ACCESS_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
+  RUSTFS_BUCKET="${RUSTFS_BUCKET:-$(grep -m1 '^RUSTFS_BUCKET=' "$_ENV_FILE" | cut -d= -f2-)}"
+  # Thử RUSTFS_ACCESS_KEY trước, fallback sang AWS_ACCESS_KEY_ID
+  RUSTFS_ACCESS_KEY="${RUSTFS_ACCESS_KEY:-$(grep -m1 '^RUSTFS_ACCESS_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
+  RUSTFS_ACCESS_KEY="${RUSTFS_ACCESS_KEY:-$(grep -m1 '^AWS_ACCESS_KEY_ID=' "$_ENV_FILE" | cut -d= -f2-)}"
+  RUSTFS_SECRET_KEY="${RUSTFS_SECRET_KEY:-$(grep -m1 '^RUSTFS_SECRET_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
+  RUSTFS_SECRET_KEY="${RUSTFS_SECRET_KEY:-$(grep -m1 '^AWS_SECRET_ACCESS_KEY=' "$_ENV_FILE" | cut -d= -f2-)}"
 fi
 # Final fallback nếu .env không có
-MINIO_ACCESS_KEY="${MINIO_ACCESS_KEY:-minioadmin}"
-MINIO_SECRET_KEY="${MINIO_SECRET_KEY:-minioadmin}"
+RUSTFS_BUCKET="${RUSTFS_BUCKET:-binance-datalake}"
+RUSTFS_ACCESS_KEY="${RUSTFS_ACCESS_KEY:-rustfsadmin}"
+RUSTFS_SECRET_KEY="${RUSTFS_SECRET_KEY:-rustfsadmin}"
 
 BACKEND_URL="${BACKEND_URL:-http://localhost:8080}"
 INFLUXDB_URL="${INFLUXDB_URL:-http://localhost:8086}"
-MINIO_URL="${MINIO_URL:-http://localhost:9010}"
+RUSTFS_URL="${RUSTFS_URL:-http://localhost:9003}"
 GRAFANA_URL="${GRAFANA_URL:-http://localhost:3001}"
 LOKI_URL="${LOKI_URL:-http://localhost:3100}"
 
@@ -94,7 +95,7 @@ echo ""
 echo "[ 1/8 ] Infrastructure health"
 
 http_check "InfluxDB health" "$INFLUXDB_URL/health"
-http_check "MinIO health" "$MINIO_URL/minio/health/live"
+http_check "RUSTFS health" "$RUSTFS_URL/health"
 http_check "Grafana health" "$GRAFANA_URL/api/health"
 http_check "Loki ready" "$LOKI_URL/ready"
 
@@ -231,9 +232,9 @@ for c in dataops-kafka1 dataops-stream-producer dataops-processing dataops-batch
 done
 
 for topic in binance.trade.ticks tcbs.market.snapshot; do
-  offs=$(docker exec "$KAFKA_CONTAINER" kafka-run-class kafka.tools.GetOffsetShell \
-    --bootstrap-server "$KAFKA_BOOTSTRAP" --topic "$topic" --time -1 2>/dev/null \
-    | awk -F: '{s+=$3} END{print s+0}' || echo 0)
+  offset_output=$(timeout 20s docker exec "$KAFKA_CONTAINER" kafka-run-class kafka.tools.GetOffsetShell \
+    --bootstrap-server "$KAFKA_BOOTSTRAP" --topic "$topic" --time -1 2>/dev/null || true)
+  offs=$(printf '%s\n' "$offset_output" | awk -F: 'NF >= 3 {s+=$3} END{print s+0}')
   if [ "${offs:-0}" -gt 0 ]; then
     pass "Kafka topic $topic has messages (end-offset sum=$offs)"
   else
@@ -241,7 +242,7 @@ for topic in binance.trade.ticks tcbs.market.snapshot; do
   fi
 done
 
-# ── 8. Sinks: InfluxDB (VWAP) + Delta Lake on MinIO ──────────────────────────
+# ── 8. Sinks: InfluxDB (VWAP) + Delta Lake on RUSTFS ──────────────────────────
 echo ""
 echo "[ 8/8 ] Sinks (InfluxDB vwap, Delta Bronze/Silver)"
 
@@ -258,24 +259,27 @@ fi
 
 delta_has_log() {
   # $1 = prefix dưới bucket, e.g. delta/silver/vwap_1m
-  # Dùng mc alias set để tránh vấn đề ký tự đặc biệt (@, :, /) trong credentials.
+  local table="$1"
   local _net
-  _net=$(docker inspect dataops-minio \
+  _net=$(docker inspect rustfs-dataops-trading \
     --format '{{range $k,$_ := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | head -1)
   [ -z "$_net" ] && return 1
-  docker run --rm \
+  timeout 30s docker run --rm \
     --network "$_net" \
+    -e "RC_ACCESS=$RUSTFS_ACCESS_KEY" \
+    -e "RC_SECRET=$RUSTFS_SECRET_KEY" \
+    -e "RC_BUCKET=$RUSTFS_BUCKET" \
     --entrypoint sh \
-    minio/mc:latest \
-    -c "mc alias set minio http://minio:9000 '${MINIO_ACCESS_KEY}' '${MINIO_SECRET_KEY}' --api S3v4 >/dev/null 2>&1 \
-        && mc ls 'minio/${MINIO_BUCKET}/${1}/_delta_log/' >/dev/null 2>&1" \
-    2>/dev/null
+    rustfs/rc:v0.1.36 \
+    -c 'rc alias set smoke http://rustfs:9003 "$RC_ACCESS" "$RC_SECRET" --signature v4 >/dev/null 2>&1 &&
+        rc ls "smoke/$RC_BUCKET/$1/_delta_log/" >/dev/null 2>&1' \
+    sh "$table" 2>/dev/null
 }
 for tbl in delta/silver/vwap_1m delta/bronze/binance_candles_1d delta/bronze/tcbs_market_eod; do
   if delta_has_log "$tbl"; then
     pass "Delta table $tbl has _delta_log"
   else
-    soft_fail "Delta table $tbl not found in s3://$MINIO_BUCKET (job chưa chạy lần nào?)"
+    soft_fail "Delta table $tbl not found in s3://$RUSTFS_BUCKET (job chưa chạy lần nào?)"
   fi
 done
 

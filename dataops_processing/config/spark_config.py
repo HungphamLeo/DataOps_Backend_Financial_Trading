@@ -101,12 +101,12 @@ def build_spark_session(app_name: str | None = None):
     from dataops_processing.config.settings import get_settings
     cfg = get_settings()
     s   = cfg.spark
-    m   = cfg.minio
+    m   = cfg.rustfs
 
     name = app_name or s.app_name
 
     logger.info(
-        "Building SparkSession: app=%s master=%s minio=%s",
+        "Building SparkSession: app=%s master=%s rustfs=%s",
         name, s.master, m.endpoint,
     )
 
@@ -119,9 +119,7 @@ def build_spark_session(app_name: str | None = None):
                 "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
-        # ── Spark packages (download tại submit qua Maven) ──────────────────
-        .config("spark.jars.packages", s.spark_packages_str())
-        # ── S3A / MinIO ─────────────────────────────────────────────────────
+        # ── S3A / Rustfs ─────────────────────────────────────────────────────
         .config("spark.hadoop.fs.s3a.endpoint",    m.endpoint)
         .config("spark.hadoop.fs.s3a.access.key",  m.access_key)
         .config("spark.hadoop.fs.s3a.secret.key",  m.secret_key)
@@ -147,7 +145,15 @@ def build_spark_session(app_name: str | None = None):
         .config("spark.sql.adaptive.advisoryPartitionSizeInBytes", "134217728")
     )
 
-    spark = configure_spark_with_delta_pip(builder).getOrCreate()
+    extra_packages = [
+        coordinate
+        for package_name, coordinate in s.packages.items()
+        if package_name != "delta_spark"
+    ]
+    spark = configure_spark_with_delta_pip(
+        builder,
+        extra_packages=extra_packages,
+    ).getOrCreate()
     spark.sparkContext.setLogLevel(s.log_level)
 
     logger.info("SparkSession created: Spark %s", spark.version)

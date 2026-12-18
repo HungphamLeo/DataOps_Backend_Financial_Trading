@@ -7,7 +7,7 @@ Tất cả jobs đều tuân theo pattern:
     2. Khởi tạo client (Binance / TCBS)
     3. Fetch data từ source API
     4. Validate qua Pydantic model
-    5. Ghi vào Delta Lake (MinIO/S3A)
+    5. Ghi vào Delta Lake (Rustfs/S3A)
     6. Rolling retention nếu cần (xóa record cũ hơn ngưỡng)
 
 Jobs:

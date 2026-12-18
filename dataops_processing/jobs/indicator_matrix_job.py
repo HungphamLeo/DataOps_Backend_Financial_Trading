@@ -350,7 +350,7 @@ class IndicatorMatrixBatchJob(BaseProcessingJob):
         intervals_to_run = [interval] if interval else cfg.intervals
 
         s = self.settings.spark
-        m = self.settings.minio
+        m = self.settings.rustfs
 
         created_spark_internally = False
         if spark is None:

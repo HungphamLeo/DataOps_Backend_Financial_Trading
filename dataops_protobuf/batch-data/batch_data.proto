@@ -7,7 +7,7 @@ syntax = "proto3";
 // Snapshot / realtime data KHÔNG đi qua đây — gọi trực tiếp Binance/TCBS REST.
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// Python gRPC server:  dataops_batch_api — query Delta Lake (MinIO/S3)
+// Python gRPC server:  dataops_batch_api — query Delta Lake (rustfs/S3)
 // Go gRPC client:      dataops_backend_api — serve /api/v1/crypto/ohlcv, /api/v1/tcbs/ohlcv
 //
 // Data được phục vụ:

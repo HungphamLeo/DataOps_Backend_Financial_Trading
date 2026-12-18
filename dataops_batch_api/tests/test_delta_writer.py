@@ -2,8 +2,8 @@
 test_delta_writer.py — Unit tests cho cli/jobs/_delta_writer.py
 
 Chiến lược mock:
-    - Mock toàn bộ I/O với MinIO/S3 bằng unittest.mock.patch.
-    - Không yêu cầu MinIO, AWS credentials, hay deltalake thực sự.
+    - Mock toàn bộ I/O với Rustfs/S3 bằng unittest.mock.patch.
+    - Không yêu cầu Rustfs, AWS credentials, hay deltalake thực sự.
     - Tất cả tests phải chạy được offline (python -m pytest tests/).
 
 Scenarios:
@@ -38,8 +38,8 @@ def _make_records(n: int = 3) -> list:
 
 
 _ENV = {
-    "AWS_ACCESS_KEY_ID":     "minio-key",
-    "AWS_SECRET_ACCESS_KEY": "minio-secret",
+    "AWS_ACCESS_KEY_ID":     "rustfs-key",
+    "AWS_SECRET_ACCESS_KEY": "rustfs-secret",
     "AWS_ENDPOINT_URL":      "http://localhost:9000",
     "AWS_REGION":            "us-east-1",
 }
@@ -68,8 +68,8 @@ class TestStorageOptions(unittest.TestCase):
         from cli.jobs._delta_writer import _storage_options
         with patch.dict(os.environ, _ENV):
             opts = _storage_options()
-        self.assertEqual(opts["AWS_ACCESS_KEY_ID"],     "minio-key")
-        self.assertEqual(opts["AWS_SECRET_ACCESS_KEY"], "minio-secret")
+        self.assertEqual(opts["AWS_ACCESS_KEY_ID"],     "rustfs-key")
+        self.assertEqual(opts["AWS_SECRET_ACCESS_KEY"], "rustfs-secret")
         self.assertEqual(opts["AWS_ENDPOINT_URL"],      "http://localhost:9000")
         self.assertEqual(opts["AWS_REGION"],            "us-east-1")
         self.assertEqual(opts["AWS_ALLOW_HTTP"],        "true")

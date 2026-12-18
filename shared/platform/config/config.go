@@ -26,7 +26,7 @@ type PlatformConfig struct {
 	Redis    RedisConfig    `json:"redis"`
 	MySQL    MySQLConfig    `json:"mysql"`
 	InfluxDB InfluxDBConfig `json:"influxdb"`
-	MinIO    MinIOConfig    `json:"minio"`
+	Rustfs    RustfsConfig    `json:"Rustfs"`
 
 	// Security
 	JWT JWTConfig `json:"jwt"`
@@ -89,7 +89,7 @@ type InfluxDBConfig struct {
 	Bucket string `json:"bucket"`
 }
 
-type MinIOConfig struct {
+type RustfsConfig struct {
 	Endpoint        string `json:"endpoint"`
 	AccessKeyID     string `json:"access_key_id"`
 	SecretAccessKey string `json:"secret_access_key"`
@@ -169,12 +169,12 @@ func LoadFromEnv(serviceName string) (*PlatformConfig, error) {
 			Bucket: getEnv("INFLUXDB_BUCKET", "market_analytics"),
 		},
 
-		MinIO: MinIOConfig{
-			Endpoint:        getEnv("MINIO_ENDPOINT", "localhost:9000"),
-			AccessKeyID:     getEnv("MINIO_ACCESS_KEY", "minioadmin"),
-			SecretAccessKey: getEnv("MINIO_SECRET_KEY", "minioadmin"),
-			UseSSL:          getEnvAsBool("MINIO_USE_SSL", false),
-			Bucket:          getEnv("MINIO_DELTA_BUCKET", "binance-datalake"),
+		Rustfs: RustfsConfig{
+			Endpoint:        getEnv("RUSTFS_ENDPOINT", "localhost:9000"),
+			AccessKeyID:     getEnv("RUSTFS_ACCESS_KEY", "rustfsadmin"),
+			SecretAccessKey: getEnv("RUSTFS_SECRET_KEY", "rustfsadmin"),
+			UseSSL:          getEnvAsBool("RUSTFS_USE_SSL", false),
+			Bucket:          getEnv("RUSTFS_DELTA_BUCKET", "binance-datalake"),
 		},
 
 		JWT: JWTConfig{

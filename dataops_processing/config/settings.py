@@ -63,7 +63,7 @@ class InfluxDBSettings:
 
 
 @dataclass(frozen=True)
-class MinIOSettings:
+class RustFsSettings:
     endpoint: str
     access_key: str
     secret_key: str
@@ -187,7 +187,7 @@ class ProcessingSettings:
     """Root settings — inject vào mọi job/service."""
     kafka: KafkaSettings
     influxdb: InfluxDBSettings
-    minio: MinIOSettings
+    rustfs: RustFsSettings
     delta: DeltaSettings
     spark: SparkSettings
     vwap_job: VWAPJobSettings
@@ -266,11 +266,11 @@ def get_settings() -> ProcessingSettings:
         write_precision=i.get("write_precision", "ns"),
     )
 
-    m = cfg.get("minio", {})
-    minio = MinIOSettings(
-        endpoint=         _env("MINIO_ENDPOINT",   m.get("endpoint",   "http://minio:9010")),
-        access_key=       _env("MINIO_ACCESS_KEY", m.get("access_key", "minioadmin")),
-        secret_key=       _env("MINIO_SECRET_KEY", m.get("secret_key", "minioadmin")),
+    m = cfg.get("rustfs", {})
+    rustfs = RustFsSettings(
+        endpoint=         _env("RUSTFS_ENDPOINT",   m.get("endpoint")),
+        access_key=       _env("RUSTFS_ACCESS_KEY", m.get("access_key")),
+        secret_key=       _env("RUSTFS_SECRET_KEY", m.get("secret_key")),
         path_style_access=bool(m.get("path_style_access", True)),
         ssl_enabled=      bool(m.get("ssl_enabled", False)),
     )
@@ -378,7 +378,7 @@ def get_settings() -> ProcessingSettings:
     settings = ProcessingSettings(
         kafka=kafka,
         influxdb=influxdb,
-        minio=minio,
+        rustfs=rustfs,
         delta=delta,
         spark=spark,
         vwap_job=vwap_job,
@@ -388,10 +388,10 @@ def get_settings() -> ProcessingSettings:
         indicator_matrix_job=indicator_matrix_job,
     )
     logger.info(
-        "ProcessingSettings loaded — kafka=%s influx=%s minio=%s spark_master=%s",
+        "ProcessingSettings loaded — kafka=%s influx=%s rustfs=%s spark_master=%s",
         settings.kafka.bootstrap_servers,
         settings.influxdb.url,
-        settings.minio.endpoint,
+        settings.rustfs.endpoint,
         settings.spark.master,
     )
     return settings
